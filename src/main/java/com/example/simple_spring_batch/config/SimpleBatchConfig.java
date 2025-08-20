@@ -19,18 +19,18 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 
-//@Configuration
+@Configuration
 //@EnableBatchProcessing
 public class SimpleBatchConfig {
-    @Bean
+    /*@Bean
     public ItemReader<String> reader() {
         return new ListItemReader<>(List.of("hello", "world", "batch"));
-    }
+    }*/
 
-    @Bean
+    /*@Bean
     public ItemProcessor<String, String> processor() {
         return item -> item.toUpperCase();
-    }
+    }*/
 
     @Bean
     public ListItemWriter<String> writer() {
@@ -38,6 +38,11 @@ public class SimpleBatchConfig {
     }
 
     @Bean
+    public ListItemWriter<String> reverseWriter() {
+        return new ListItemWriter<>();
+    }
+
+    /*@Bean
     public Step step(JobRepository jobRepository, PlatformTransactionManager transactionManager) {
 
         return new StepBuilder("simpleStep", jobRepository)
@@ -51,6 +56,40 @@ public class SimpleBatchConfig {
     @Bean
     public Job job(JobRepository jobRepository, Step step) {
         return new JobBuilder("simpleJob", jobRepository)
+                .start(step)
+                .build();
+    }*/
+
+    // ===== Job 1: Uppercase =====
+    @Bean
+    public Job uppercaseJob(JobRepository jobRepository, PlatformTransactionManager txManager) {
+        var reader = new ListItemReader<>(List.of("hello", "world", "batch"));
+        var processor = (ItemProcessor<String, String>) String::toUpperCase;
+        var step = new StepBuilder("uppercaseStep", jobRepository)
+                .<String, String>chunk(2, txManager)
+                .reader(reader)
+                .processor(processor)
+                .writer(writer())
+                .build();
+
+        return new JobBuilder("uppercaseJob", jobRepository)
+                .start(step)
+                .build();
+    }
+
+    // ===== Job 2: Reverse =====
+    @Bean
+    public Job reverseJob(JobRepository jobRepository, PlatformTransactionManager txManager) {
+        var reader = new ListItemReader<>(List.of("abc", "def"));
+        var processor = (ItemProcessor<String, String>) s -> new StringBuilder(s).reverse().toString();
+        var step = new StepBuilder("reverseStep", jobRepository)
+                .<String, String>chunk(2, txManager)
+                .reader(reader)
+                .processor(processor)
+                .writer(reverseWriter())
+                .build();
+
+        return new JobBuilder("reverseJob", jobRepository)
                 .start(step)
                 .build();
     }
